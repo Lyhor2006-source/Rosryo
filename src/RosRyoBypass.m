@@ -12,12 +12,13 @@
 
 @implementation RosRyoBypass
 
-+ (void)load {
-    NSLog(@"[RosRyoBypass] Initializing...");
-    
-    // Wait 1 second for rosauthhook validation to complete
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        [self installHooks];
+__attribute__((constructor))
+static void initialize() {
+    // Constructor runs after all dylibs loaded, safe to use dispatch
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        // Wait 2 seconds for rosauthhook validation to complete
+        sleep(2);
+        [RosRyoBypass installHooks];
     });
 }
 
