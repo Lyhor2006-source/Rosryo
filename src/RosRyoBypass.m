@@ -3,7 +3,7 @@
 #import <objc/runtime.h>
 #import <dlfcn.h>
 #import <mach-o/dyld.h>
-#import <fishhook.h>
+#import "fishhook.h"
 
 // ROS RYO Runtime Bypass
 // Blocks dylib enumeration before rosauthhook can detect us
