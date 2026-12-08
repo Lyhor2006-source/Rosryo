@@ -66,9 +66,10 @@ static char* hooked_getenv(const char* name) {
 
 __attribute__((constructor))
 static void initialize() {
-    // CRITICAL: Install dyld hooks IMMEDIATELY before rosauthhook loads
-    // Uses fishhook to rebind PLT/GOT entries
+    // CRITICAL: Do NOT use Objective-C, dispatch, or any framework calls here!
+    // The runtime isn't ready yet.
     
+    // Install fishhook SYNCHRONOUSLY (no dispatch)
     struct rebinding rebindings[3];
     
     rebindings[0].name = "_dyld_image_count";
@@ -83,8 +84,18 @@ static void initialize() {
     rebindings[2].replacement = hooked_getenv;
     rebindings[2].replaced = (void**)&original_getenv;
     
+    // Install hooks synchronously (no async!)
     rebind_symbols(rebindings, 3);
     
+    // DO NOT use NSLog here - it uses Objective-C
+    // DO NOT use dispatch - it's not ready
+    // Just install hooks and return immediately
+}
+
+// Use a separate initializer that runs AFTER Objective-C is ready
+__attribute__((constructor(101)))  // Higher priority = runs later
+static void initialize_after_objc() {
+    // NOW we can use Objective-C
     NSLog(@"[RosRyoBypass] Dyld hooks installed - hidden from enumeration");
     
     // Install other hooks after delay
