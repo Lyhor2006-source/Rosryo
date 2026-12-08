@@ -2,9 +2,11 @@
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 #import <dlfcn.h>
+#import <mach-o/dyld.h>
+#import <fishhook.h>
 
 // ROS RYO Runtime Bypass
-// Hooks at runtime after file validation passes
+// Blocks dylib enumeration before rosauthhook can detect us
 // No file modifications needed
 
 @interface RosRyoBypass : NSObject
@@ -12,11 +14,81 @@
 
 @implementation RosRyoBypass
 
+// Store original function pointers
+static uint32_t (*original_dyld_image_count)(void) = NULL;
+static const char* (*original_dyld_get_image_name)(uint32_t) = NULL;
+static char* (*original_getenv)(const char*) = NULL;
+
+// Our dylib name to hide
+static const char* BYPASS_DYLIB_NAME = "RosRyoBypass.dylib";
+
+// Hook _dyld_image_count - hide our dylib from count
+static uint32_t hooked_dyld_image_count(void) {
+    uint32_t realCount = original_dyld_image_count();
+    // Return one less to hide ourselves
+    return realCount - 1;
+}
+
+// Hook _dyld_get_image_name - skip our dylib in enumeration
+static const char* hooked_dyld_get_image_name(uint32_t index) {
+    // Find our dylib's real index
+    uint32_t realCount = original_dyld_image_count();
+    uint32_t ourIndex = UINT32_MAX;
+    
+    for (uint32_t i = 0; i < realCount; i++) {
+        const char* name = original_dyld_get_image_name(i);
+        if (name && strstr(name, BYPASS_DYLIB_NAME)) {
+            ourIndex = i;
+            break;
+        }
+    }
+    
+    // If requesting our index or higher, shift by 1 to skip us
+    if (ourIndex != UINT32_MAX && index >= ourIndex) {
+        return original_dyld_get_image_name(index + 1);
+    }
+    
+    return original_dyld_get_image_name(index);
+}
+
+// Hook getenv - hide DYLD_INSERT_LIBRARIES and other injection indicators
+static char* hooked_getenv(const char* name) {
+    if (name) {
+        // Block these environment variables
+        if (strcmp(name, "DYLD_INSERT_LIBRARIES") == 0 ||
+            strcmp(name, "DYLD_LIBRARY_PATH") == 0 ||
+            strcmp(name, "DYLD_FRAMEWORK_PATH") == 0) {
+            return NULL;
+        }
+    }
+    return original_getenv(name);
+}
+
 __attribute__((constructor))
 static void initialize() {
-    // Constructor runs after all dylibs loaded, safe to use dispatch
+    // CRITICAL: Install dyld hooks IMMEDIATELY before rosauthhook loads
+    // Uses fishhook to rebind PLT/GOT entries
+    
+    struct rebinding rebindings[3];
+    
+    rebindings[0].name = "_dyld_image_count";
+    rebindings[0].replacement = hooked_dyld_image_count;
+    rebindings[0].replaced = (void**)&original_dyld_image_count;
+    
+    rebindings[1].name = "_dyld_get_image_name";
+    rebindings[1].replacement = hooked_dyld_get_image_name;
+    rebindings[1].replaced = (void**)&original_dyld_get_image_name;
+    
+    rebindings[2].name = "getenv";
+    rebindings[2].replacement = hooked_getenv;
+    rebindings[2].replaced = (void**)&original_getenv;
+    
+    rebind_symbols(rebindings, 3);
+    
+    NSLog(@"[RosRyoBypass] Dyld hooks installed - hidden from enumeration");
+    
+    // Install other hooks after delay
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        // Wait 2 seconds for rosauthhook validation to complete
         sleep(2);
         [RosRyoBypass installHooks];
     });

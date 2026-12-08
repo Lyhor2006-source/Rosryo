@@ -2,7 +2,7 @@
 # Run on macOS with: make
 
 TARGET = RosRyoBypass.dylib
-SOURCE = RosRyoBypass.m
+SOURCES = RosRyoBypass.m fishhook.c
 
 SDK = iphoneos
 ARCH = arm64
@@ -22,9 +22,9 @@ CFLAGS = -arch $(ARCH) \
 
 all: $(TARGET)
 
-$(TARGET): $(SOURCE)
+$(TARGET): $(SOURCES)
 	@echo "Building $(TARGET)..."
-	$(CLANG) $(CFLAGS) -o $(TARGET) $(SOURCE)
+	$(CLANG) $(CFLAGS) -o $(TARGET) $(SOURCES)
 	@echo "Done. Output: $(TARGET)"
 	@ls -lh $(TARGET)
 	@file $(TARGET)
