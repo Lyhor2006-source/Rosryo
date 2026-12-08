@@ -1,0 +1,43 @@
+# Build outputs
+*.dylib
+*.o
+*.a
+*.so
+
+# IPA files
+*.ipa
+
+# Temporary extraction folders
+temp_*/
+extracted_*/
+Payload/
+
+# macOS
+.DS_Store
+*.swp
+*.swo
+*~
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# IDEs
+.vscode/
+.idea/
+*.code-workspace
+
+# Logs
+*.log
+
+# Original game files (too large for git)
+Original_Ipa/
+
+# Sensitive data
+*.p12
+*.mobileprovision
+*.cer
+*.certSigningRequest
