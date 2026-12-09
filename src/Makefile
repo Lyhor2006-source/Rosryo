@@ -2,7 +2,7 @@
 # Run on macOS with: make
 
 TARGET = RosRyoBypass.dylib
-SOURCES = RosRyoBypass.m fishhook.c
+SOURCES = RosRyoBypass.m
 
 SDK = iphoneos
 ARCH = arm64
